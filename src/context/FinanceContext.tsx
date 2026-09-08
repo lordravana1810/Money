@@ -14,6 +14,7 @@ import {
   JULY_2026_EXPENSES,
 } from '../utils/seedData';
 import { format } from 'date-fns';
+import { api } from '../services/api';
 
 interface FinanceContextType {
   expenses: Expense[];
@@ -28,24 +29,26 @@ interface FinanceContextType {
   setIsSearchOpen: (open: boolean) => void;
   isAddExpenseOpen: boolean;
   setIsAddExpenseOpen: (open: boolean) => void;
+  isLoading: boolean;
+  dbConnected: boolean;
   
   // Actions
-  addExpense: (expense: Omit<Expense, 'id'>) => void;
-  editExpense: (id: string, expense: Partial<Expense>) => void;
-  deleteExpense: (id: string) => void;
+  addExpense: (expense: Omit<Expense, 'id'>) => Promise<void>;
+  editExpense: (id: string, expense: Partial<Expense>) => Promise<void>;
+  deleteExpense: (id: string) => Promise<void>;
   
-  togglePaymentPaidStatus: (id: string) => void;
-  addPayment: (payment: Omit<Payment, 'id'>) => void;
-  editPayment: (id: string, payment: Partial<Payment>) => void;
-  deletePayment: (id: string) => void;
+  togglePaymentPaidStatus: (id: string) => Promise<void>;
+  addPayment: (payment: Omit<Payment, 'id'>) => Promise<void>;
+  editPayment: (id: string, payment: Partial<Payment>) => Promise<void>;
+  deletePayment: (id: string) => Promise<void>;
   
-  addRecurringExpense: (item: Omit<RecurringExpense, 'id'>) => void;
-  deleteRecurringExpense: (id: string) => void;
+  addRecurringExpense: (item: Omit<RecurringExpense, 'id'>) => Promise<void>;
+  deleteRecurringExpense: (id: string) => Promise<void>;
   
-  updateSettings: (newSettings: Partial<UserSettings>) => void;
-  resetToDefault: () => void;
+  updateSettings: (newSettings: Partial<UserSettings>) => Promise<void>;
+  resetToDefault: () => Promise<void>;
   exportData: () => void;
-  importData: (jsonString: string) => boolean;
+  importData: (jsonString: string) => Promise<boolean>;
 
   // Calculated metrics for active month
   monthlyExpensesTotal: number;
@@ -70,8 +73,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-08'); // Default August 2026
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [dbConnected, setDbConnected] = useState(false);
 
-  // Initialize state from LocalStorage or seed data
+  // Initial local state setup
   const [expenses, setExpenses] = useState<Expense[]>(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY_EXPENSES);
     if (saved) {
@@ -104,7 +109,33 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return INITIAL_RECURRING_EXPENSES;
   });
 
-  // Sync state to local storage
+  // Load from PostgreSQL API on mount
+  useEffect(() => {
+    let isMounted = true;
+    const fetchFromDb = async () => {
+      try {
+        setIsLoading(true);
+        const data = await api.getBootstrapData();
+        if (isMounted) {
+          if (data.expenses) setExpenses(data.expenses);
+          if (data.payments) setPayments(data.payments);
+          if (data.recurringExpenses) setRecurringExpenses(data.recurringExpenses);
+          if (data.settings) setSettings(data.settings);
+          setDbConnected(true);
+        }
+      } catch (err) {
+        console.warn('Backend API connection offline/unreachable. Falling back to LocalStorage.', err);
+        if (isMounted) setDbConnected(false);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+
+    fetchFromDb();
+    return () => { isMounted = false; };
+  }, []);
+
+  // Sync state to local storage as fallback
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_KEY_EXPENSES, JSON.stringify(expenses));
   }, [expenses]);
@@ -145,33 +176,47 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }
 
   // Calculate Next Payment spotlight
-  // Current day in august 2026 is assumed 26, or match closest upcoming unpaid dueDay
   const unpaidPayments = payments.filter(p => !p.paidMonths?.includes(selectedMonth));
-  // Sort by dueDay
   const sortedUnpaid = [...unpaidPayments].sort((a, b) => a.dueDay - b.dueDay);
   
-  // Find next payment due on or after current day (26), or fallback to first unpaid
   const currentDay = 26; 
   const nextPayment = sortedUnpaid.find(p => p.dueDay >= currentDay) || sortedUnpaid[0] || null;
 
-  // Actions
-  const addExpense = (newExp: Omit<Expense, 'id'>) => {
-    const created: Expense = {
-      ...newExp,
-      id: 'exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-    };
+  // Actions with API sync
+  const addExpense = async (newExp: Omit<Expense, 'id'>) => {
+    const tempId = 'exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+    const created: Expense = { ...newExp, id: tempId };
+    
+    // Optimistic update
     setExpenses(prev => [created, ...prev]);
+
+    try {
+      const serverExpense = await api.addExpense(newExp);
+      setExpenses(prev => prev.map(e => (e.id === tempId ? serverExpense : e)));
+    } catch (err) {
+      console.error('Failed to save expense to database:', err);
+    }
   };
 
-  const editExpense = (id: string, updated: Partial<Expense>) => {
+  const editExpense = async (id: string, updated: Partial<Expense>) => {
     setExpenses(prev => prev.map(e => (e.id === id ? { ...e, ...updated } : e)));
+    try {
+      await api.updateExpense(id, updated);
+    } catch (err) {
+      console.error('Failed to edit expense in database:', err);
+    }
   };
 
-  const deleteExpense = (id: string) => {
+  const deleteExpense = async (id: string) => {
     setExpenses(prev => prev.filter(e => e.id !== id));
+    try {
+      await api.deleteExpense(id);
+    } catch (err) {
+      console.error('Failed to delete expense from database:', err);
+    }
   };
 
-  const togglePaymentPaidStatus = (id: string) => {
+  const togglePaymentPaidStatus = async (id: string) => {
     setPayments(prev =>
       prev.map(p => {
         if (p.id !== id) return p;
@@ -186,42 +231,81 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         };
       })
     );
+
+    try {
+      await api.togglePaymentPaid(id, selectedMonth);
+    } catch (err) {
+      console.error('Failed to toggle payment status in database:', err);
+    }
   };
 
-  const addPayment = (newPay: Omit<Payment, 'id'>) => {
+  const addPayment = async (newPay: Omit<Payment, 'id'>) => {
+    const tempId = 'pay-' + Date.now();
     const created: Payment = {
       ...newPay,
-      id: 'pay-' + Date.now(),
+      id: tempId,
       paidMonths: newPay.paidMonths || [],
     };
     setPayments(prev => [...prev, created]);
+
+    try {
+      const serverPayment = await api.addPayment(newPay);
+      setPayments(prev => prev.map(p => (p.id === tempId ? serverPayment : p)));
+    } catch (err) {
+      console.error('Failed to add payment to database:', err);
+    }
   };
 
-  const editPayment = (id: string, updated: Partial<Payment>) => {
+  const editPayment = async (id: string, updated: Partial<Payment>) => {
     setPayments(prev => prev.map(p => (p.id === id ? { ...p, ...updated } : p)));
+    try {
+      await api.updatePayment(id, updated);
+    } catch (err) {
+      console.error('Failed to edit payment in database:', err);
+    }
   };
 
-  const deletePayment = (id: string) => {
+  const deletePayment = async (id: string) => {
     setPayments(prev => prev.filter(p => p.id !== id));
+    try {
+      await api.deletePayment(id);
+    } catch (err) {
+      console.error('Failed to delete payment from database:', err);
+    }
   };
 
-  const addRecurringExpense = (item: Omit<RecurringExpense, 'id'>) => {
-    const created: RecurringExpense = {
-      ...item,
-      id: 'rec-' + Date.now(),
-    };
+  const addRecurringExpense = async (item: Omit<RecurringExpense, 'id'>) => {
+    const tempId = 'rec-' + Date.now();
+    const created: RecurringExpense = { ...item, id: tempId };
     setRecurringExpenses(prev => [...prev, created]);
+
+    try {
+      const serverRec = await api.addRecurring(item);
+      setRecurringExpenses(prev => prev.map(r => (r.id === tempId ? serverRec : r)));
+    } catch (err) {
+      console.error('Failed to add recurring expense to database:', err);
+    }
   };
 
-  const deleteRecurringExpense = (id: string) => {
+  const deleteRecurringExpense = async (id: string) => {
     setRecurringExpenses(prev => prev.filter(r => r.id !== id));
+    try {
+      await api.deleteRecurring(id);
+    } catch (err) {
+      console.error('Failed to delete recurring expense from database:', err);
+    }
   };
 
-  const updateSettings = (newSettings: Partial<UserSettings>) => {
+  const updateSettings = async (newSettings: Partial<UserSettings>) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
+    try {
+      await api.updateSettings(newSettings);
+    } catch (err) {
+      console.error('Failed to update settings in database:', err);
+    }
   };
 
-  const resetToDefault = () => {
+  const resetToDefault = async () => {
     setExpenses([...INITIAL_EXPENSES, ...JULY_2026_EXPENSES]);
     setPayments(INITIAL_PAYMENTS);
     setSettings(INITIAL_SETTINGS);
@@ -230,6 +314,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localStorage.removeItem(LOCAL_STORAGE_KEY_PAYMENTS);
     localStorage.removeItem(LOCAL_STORAGE_KEY_SETTINGS);
     localStorage.removeItem(LOCAL_STORAGE_KEY_RECURRING);
+    try {
+      await api.resetData();
+    } catch (err) {
+      console.error('Failed to reset database:', err);
+    }
   };
 
   const exportData = () => {
@@ -251,7 +340,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     downloadAnchor.remove();
   };
 
-  const importData = (jsonString: string): boolean => {
+  const importData = async (jsonString: string): Promise<boolean> => {
     try {
       const parsed = JSON.parse(jsonString);
       if (parsed.expenses && parsed.payments && parsed.settings) {
@@ -259,6 +348,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setPayments(parsed.payments);
         setSettings(parsed.settings);
         if (parsed.recurringExpenses) setRecurringExpenses(parsed.recurringExpenses);
+        
+        try {
+          await api.importData(parsed);
+        } catch (err) {
+          console.error('Failed to import data into database:', err);
+        }
         return true;
       }
     } catch (e) {
@@ -282,6 +377,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIsSearchOpen,
         isAddExpenseOpen,
         setIsAddExpenseOpen,
+        isLoading,
+        dbConnected,
         addExpense,
         editExpense,
         deleteExpense,

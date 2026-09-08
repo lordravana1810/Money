@@ -1,0 +1,176 @@
+import pkg from 'pg';
+const { Pool } = pkg;
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  console.error('DATABASE_URL is missing from environment variables!');
+}
+
+export const pool = new Pool({
+  connectionString,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+});
+
+export const query = (text, params) => pool.query(text, params);
+
+const INITIAL_SETTINGS = {
+  userName: 'Maneesh',
+  monthlyIncome: 50000,
+  monthlyBudget: 15000,
+  currency: '₹',
+};
+
+const INITIAL_PAYMENTS = [
+  { id: 'pay-1', name: 'Slice', amount: 1000, dueDay: 4, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-2', name: 'Moneyview', amount: 3190, dueDay: 4, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-3', name: 'Paytm Postpaid', amount: 2450, dueDay: 7, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-4', name: 'KreditBee', amount: 1000, dueDay: 9, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-5', name: 'LazyPay', amount: 1500, dueDay: 16, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-6', name: 'Pocketly', amount: 3535, dueDay: 17, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-7', name: 'Credit Card', amount: 1500, dueDay: 20, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-8', name: 'LazyPay', amount: 1500, dueDay: 30, frequency: 'Monthly', paidMonths: [] },
+  { id: 'pay-9', name: 'Rent', amount: 10000, dueDay: 30, frequency: 'Monthly', paidMonths: [] },
+];
+
+const INITIAL_RECURRING_EXPENSES = [
+  { id: 'rec-1', name: 'Netflix', amount: 649, dueDay: 5, frequency: 'Every month', category: 'Subscriptions' },
+  { id: 'rec-2', name: 'Gym', amount: 1000, dueDay: 1, frequency: 'Every month', category: 'Health' },
+  { id: 'rec-3', name: 'Electricity', amount: 2000, dueDay: 10, frequency: 'Every month', category: 'Bills' },
+];
+
+const INITIAL_EXPENSES = [
+  { id: 'exp-1', amount: 250, category: 'Food', description: 'Lunch', date: '2026-08-26', paymentMethod: 'UPI', note: 'Swiggy order' },
+  { id: 'exp-2', amount: 320, category: 'Travel', description: 'Uber', date: '2026-08-26', paymentMethod: 'UPI', note: 'Commute to office' },
+  { id: 'exp-3', amount: 899, category: 'Shopping', description: 'Amazon', date: '2026-08-26', paymentMethod: 'Credit Card', note: 'Wireless mouse' },
+  { id: 'exp-4', amount: 120, category: 'Food', description: 'Breakfast', date: '2026-08-25', paymentMethod: 'UPI', note: 'South Indian Dosa' },
+  { id: 'exp-5', amount: 1780, category: 'Travel', description: 'Fuel', date: '2026-08-23', paymentMethod: 'Debit Card', note: 'HP Petrol Pump' },
+  { id: 'exp-6', amount: 1800, category: 'Food', description: 'Monthly Groceries', date: '2026-08-20', paymentMethod: 'UPI', note: 'Blinkit staples' },
+  { id: 'exp-7', amount: 951, category: 'Shopping', description: 'Zara', date: '2026-08-18', paymentMethod: 'Credit Card', note: 'Cotton T-Shirt' },
+  { id: 'exp-8', amount: 649, category: 'Subscriptions', description: 'Netflix Premium', date: '2026-08-05', paymentMethod: 'Credit Card', note: 'Monthly recurring' },
+  { id: 'exp-9', amount: 1000, category: 'Health', description: 'Gym Membership', date: '2026-08-01', paymentMethod: 'UPI', note: 'Gold\'s Gym' },
+  { id: 'exp-10', amount: 1200, category: 'Bills', description: 'Electricity & Internet', date: '2026-08-10', paymentMethod: 'Bank Transfer', note: 'Airtel Broadband + BESCOM' },
+  { id: 'exp-11', amount: 2080, category: 'Food', description: 'Team Dinner', date: '2026-08-14', paymentMethod: 'Credit Card', note: 'Weekend dining' },
+  { id: 'exp-12', amount: 1301, category: 'Other', description: 'Personal Care & Pharmacy', date: '2026-08-12', paymentMethod: 'UPI', note: 'Apollo Pharmacy' },
+  { id: 'exp-july-1', amount: 4100, category: 'Food', description: 'Groceries & Dining', date: '2026-07-15', paymentMethod: 'UPI' },
+  { id: 'exp-july-2', amount: 1950, category: 'Travel', description: 'Cab & Metro', date: '2026-07-20', paymentMethod: 'UPI' },
+  { id: 'exp-july-3', amount: 1600, category: 'Shopping', description: 'Clothing', date: '2026-07-10', paymentMethod: 'Credit Card' },
+  { id: 'exp-july-4', amount: 1400, category: 'Bills', description: 'Utility Bills', date: '2026-07-05', paymentMethod: 'UPI' },
+  { id: 'exp-july-5', amount: 1200, category: 'Subscriptions', description: 'Streaming & Apps', date: '2026-07-01', paymentMethod: 'Credit Card' },
+];
+
+export async function initDb() {
+  const client = await pool.connect();
+  try {
+    console.log('⚡ Initializing Neon PostgreSQL Database Schema...');
+
+    // Create tables
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS expenses (
+        id VARCHAR(100) PRIMARY KEY,
+        amount NUMERIC(12, 2) NOT NULL,
+        category VARCHAR(100) NOT NULL,
+        description TEXT NOT NULL,
+        date VARCHAR(20) NOT NULL,
+        payment_method VARCHAR(100) NOT NULL,
+        note TEXT,
+        recurring BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS payments (
+        id VARCHAR(100) PRIMARY KEY,
+        name TEXT NOT NULL,
+        amount NUMERIC(12, 2) NOT NULL,
+        due_day INT NOT NULL,
+        due_date VARCHAR(20),
+        frequency VARCHAR(50) NOT NULL DEFAULT 'Monthly',
+        status VARCHAR(50),
+        paid_months TEXT[] DEFAULT '{}',
+        category VARCHAR(100),
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS recurring_expenses (
+        id VARCHAR(100) PRIMARY KEY,
+        name TEXT NOT NULL,
+        amount NUMERIC(12, 2) NOT NULL,
+        due_day INT NOT NULL,
+        frequency VARCHAR(50) NOT NULL,
+        category VARCHAR(100) NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS user_settings (
+        id INT PRIMARY KEY DEFAULT 1,
+        user_name TEXT NOT NULL,
+        monthly_income NUMERIC(12, 2) NOT NULL,
+        monthly_budget NUMERIC(12, 2) NOT NULL,
+        currency VARCHAR(10) NOT NULL DEFAULT '₹',
+        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Seed User Settings
+    const settingsCheck = await client.query('SELECT COUNT(*) FROM user_settings');
+    if (parseInt(settingsCheck.rows[0].count, 10) === 0) {
+      console.log('Seeding initial User Settings...');
+      await client.query(
+        `INSERT INTO user_settings (id, user_name, monthly_income, monthly_budget, currency)
+         VALUES (1, $1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+        [INITIAL_SETTINGS.userName, INITIAL_SETTINGS.monthlyIncome, INITIAL_SETTINGS.monthlyBudget, INITIAL_SETTINGS.currency]
+      );
+    }
+
+    // Seed Payments
+    const paymentsCheck = await client.query('SELECT COUNT(*) FROM payments');
+    if (parseInt(paymentsCheck.rows[0].count, 10) === 0) {
+      console.log('Seeding initial Payments...');
+      for (const p of INITIAL_PAYMENTS) {
+        await client.query(
+          `INSERT INTO payments (id, name, amount, due_day, frequency, paid_months)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+          [p.id, p.name, p.amount, p.dueDay, p.frequency, p.paidMonths]
+        );
+      }
+    }
+
+    // Seed Recurring Expenses
+    const recCheck = await client.query('SELECT COUNT(*) FROM recurring_expenses');
+    if (parseInt(recCheck.rows[0].count, 10) === 0) {
+      console.log('Seeding initial Recurring Expenses...');
+      for (const r of INITIAL_RECURRING_EXPENSES) {
+        await client.query(
+          `INSERT INTO recurring_expenses (id, name, amount, due_day, frequency, category)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+          [r.id, r.name, r.amount, r.dueDay, r.frequency, r.category]
+        );
+      }
+    }
+
+    // Seed Expenses
+    const expCheck = await client.query('SELECT COUNT(*) FROM expenses');
+    if (parseInt(expCheck.rows[0].count, 10) === 0) {
+      console.log('Seeding initial Expenses...');
+      for (const e of INITIAL_EXPENSES) {
+        await client.query(
+          `INSERT INTO expenses (id, amount, category, description, date, payment_method, note, recurring)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+          [e.id, e.amount, e.category, e.description, e.date, e.paymentMethod, e.note || null, e.recurring || false]
+        );
+      }
+    }
+
+    console.log('✅ Neon PostgreSQL Database ready and initialized!');
+  } catch (err) {
+    console.error('❌ Error initializing Neon PostgreSQL Database:', err);
+    throw err;
+  } finally {
+    client.release();
+  }
+}

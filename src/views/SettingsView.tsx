@@ -75,10 +75,10 @@ export const SettingsView: React.FC = () => {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const content = event.target?.result as string;
       if (content) {
-        const success = importData(content);
+        const success = await importData(content);
         if (success) {
           alert('Data imported successfully!');
         } else {
