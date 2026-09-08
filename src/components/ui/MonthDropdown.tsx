@@ -1,26 +1,37 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { Calendar, ChevronDown, Check } from 'lucide-react';
-
-const AVAILABLE_MONTHS = [
-  { value: '2026-01', label: 'January 2026' },
-  { value: '2026-02', label: 'February 2026' },
-  { value: '2026-03', label: 'March 2026' },
-  { value: '2026-04', label: 'April 2026' },
-  { value: '2026-05', label: 'May 2026' },
-  { value: '2026-06', label: 'June 2026' },
-  { value: '2026-07', label: 'July 2026' },
-  { value: '2026-08', label: 'August 2026' },
-  { value: '2026-09', label: 'September 2026' },
-  { value: '2026-10', label: 'October 2026' },
-  { value: '2026-11', label: 'November 2026' },
-  { value: '2026-12', label: 'December 2026' },
-];
+import { format, addMonths, parse, isValid } from 'date-fns';
 
 export const MonthDropdown: React.FC = () => {
   const { selectedMonth, setSelectedMonth } = useFinance();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Generate dynamic 13-month list centered around current month
+  const availableMonths = useMemo(() => {
+    const months = [];
+    const now = new Date();
+    for (let i = -6; i <= 6; i++) {
+      const d = addMonths(now, i);
+      months.push({
+        value: format(d, 'yyyy-MM'),
+        label: format(d, 'MMMM yyyy'),
+      });
+    }
+    // If selectedMonth is outside this range, add it
+    if (!months.some((m) => m.value === selectedMonth)) {
+      const parsed = parse(selectedMonth, 'yyyy-MM', new Date());
+      if (isValid(parsed)) {
+        months.push({
+          value: selectedMonth,
+          label: format(parsed, 'MMMM yyyy'),
+        });
+        months.sort((a, b) => a.value.localeCompare(b.value));
+      }
+    }
+    return months;
+  }, [selectedMonth]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -33,7 +44,11 @@ export const MonthDropdown: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const selectedItem = AVAILABLE_MONTHS.find((m) => m.value === selectedMonth) || AVAILABLE_MONTHS[7];
+  const selectedItem =
+    availableMonths.find((m) => m.value === selectedMonth) || {
+      value: selectedMonth,
+      label: format(parse(selectedMonth, 'yyyy-MM', new Date()), 'MMMM yyyy'),
+    };
 
   return (
     <div ref={dropdownRef} className="relative inline-block select-none">
@@ -55,7 +70,7 @@ export const MonthDropdown: React.FC = () => {
       {/* Translucent Glass Menu Popover */}
       {isOpen && (
         <div className="absolute right-0 top-full mt-2 w-48 bg-surface/90 backdrop-blur-2xl border border-border/80 rounded-2xl shadow-modal p-1.5 z-50 animate-scaleUp space-y-0.5 max-h-64 overflow-y-auto">
-          {AVAILABLE_MONTHS.map((month) => {
+          {availableMonths.map((month) => {
             const isSelected = month.value === selectedMonth;
             return (
               <button

@@ -44,7 +44,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [category, setCategory] = useState<ExpenseCategory>('Food');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
-  const [date, setDate] = useState<string>('2026-08-26');
+  const [date, setDate] = useState<string>(() => format(new Date(), 'yyyy-MM-dd'));
   const [note, setNote] = useState<string>('');
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setDescription('');
       setCategory('Food');
       setPaymentMethod('UPI');
-      setDate(format(new Date('2026-08-26'), 'yyyy-MM-dd'));
+      setDate(format(new Date(), 'yyyy-MM-dd'));
       setNote('');
     }
   }, [initialData, isOpen]);

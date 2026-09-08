@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { Search, Plus, Calendar } from 'lucide-react';
+import { format, addMonths } from 'date-fns';
 
 export const Header: React.FC = () => {
   const {
@@ -9,6 +10,25 @@ export const Header: React.FC = () => {
     selectedMonth,
     setSelectedMonth,
   } = useFinance();
+
+  const monthOptions = useMemo(() => {
+    const options = [];
+    const now = new Date();
+    for (let i = -6; i <= 6; i++) {
+      const d = addMonths(now, i);
+      options.push({
+        value: format(d, 'yyyy-MM'),
+        label: format(d, 'MMMM yyyy'),
+      });
+    }
+    if (!options.some((o) => o.value === selectedMonth)) {
+      options.push({
+        value: selectedMonth,
+        label: selectedMonth,
+      });
+    }
+    return options;
+  }, [selectedMonth]);
 
   return (
     <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/60 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
@@ -25,9 +45,11 @@ export const Header: React.FC = () => {
             onChange={(e) => setSelectedMonth(e.target.value)}
             className="bg-transparent text-charcoal-900 font-medium focus:outline-none cursor-pointer pr-1"
           >
-            <option value="2026-08">August 2026</option>
-            <option value="2026-07">July 2026</option>
-            <option value="2026-09">September 2026</option>
+            {monthOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </div>
       </div>

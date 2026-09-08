@@ -20,7 +20,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [dueDay, setDueDay] = useState(1);
-  const [dueDate, setDueDate] = useState('2026-08-28');
+  const [dueDate, setDueDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [frequency, setFrequency] = useState<'Monthly' | 'Quarterly' | 'Yearly' | 'Once'>('Monthly');
 
   useEffect(() => {
@@ -28,13 +28,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       setName(initialData.name);
       setAmount(initialData.amount.toString());
       setDueDay(initialData.dueDay);
-      setDueDate(initialData.dueDate || '2026-08-28');
+      setDueDate(initialData.dueDate || format(new Date(), 'yyyy-MM-dd'));
       setFrequency(initialData.frequency);
     } else {
       setName('');
       setAmount('');
       setDueDay(4);
-      setDueDate(format(new Date('2026-08-28'), 'yyyy-MM-dd'));
+      setDueDate(format(new Date(), 'yyyy-MM-dd'));
       setFrequency('Monthly');
     }
   }, [initialData, isOpen]);

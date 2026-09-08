@@ -1,4 +1,10 @@
 import { Expense, Payment, UserSettings, RecurringExpense } from '../types';
+import { format, subMonths } from 'date-fns';
+
+const now = new Date();
+const currentMonthStr = format(now, 'yyyy-MM');
+const prevMonthStr = format(subMonths(now, 1), 'yyyy-MM');
+const currentDayStr = format(now, 'dd');
 
 export const INITIAL_SETTINGS: UserSettings = {
   userName: 'Maneesh',
@@ -109,14 +115,14 @@ export const INITIAL_RECURRING_EXPENSES: RecurringExpense[] = [
   },
 ];
 
-// Current mock date context: August 2026
+// Current date context initialized dynamically based on real-time date
 export const INITIAL_EXPENSES: Expense[] = [
   {
     id: 'exp-1',
     amount: 250,
     category: 'Food',
     description: 'Lunch',
-    date: '2026-08-26',
+    date: `${currentMonthStr}-${currentDayStr}`,
     paymentMethod: 'UPI',
     note: 'Swiggy order',
   },
@@ -125,7 +131,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 320,
     category: 'Travel',
     description: 'Uber',
-    date: '2026-08-26',
+    date: `${currentMonthStr}-${currentDayStr}`,
     paymentMethod: 'UPI',
     note: 'Commute to office',
   },
@@ -134,7 +140,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 899,
     category: 'Shopping',
     description: 'Amazon',
-    date: '2026-08-26',
+    date: `${currentMonthStr}-${currentDayStr}`,
     paymentMethod: 'Credit Card',
     note: 'Wireless mouse',
   },
@@ -143,7 +149,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 120,
     category: 'Food',
     description: 'Breakfast',
-    date: '2026-08-25',
+    date: `${currentMonthStr}-25`,
     paymentMethod: 'UPI',
     note: 'South Indian Dosa',
   },
@@ -152,7 +158,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 1780,
     category: 'Travel',
     description: 'Fuel',
-    date: '2026-08-23',
+    date: `${currentMonthStr}-23`,
     paymentMethod: 'Debit Card',
     note: 'HP Petrol Pump',
   },
@@ -161,7 +167,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 1800,
     category: 'Food',
     description: 'Monthly Groceries',
-    date: '2026-08-20',
+    date: `${currentMonthStr}-20`,
     paymentMethod: 'UPI',
     note: 'Blinkit staples',
   },
@@ -170,7 +176,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 951,
     category: 'Shopping',
     description: 'Zara',
-    date: '2026-08-18',
+    date: `${currentMonthStr}-18`,
     paymentMethod: 'Credit Card',
     note: 'Cotton T-Shirt',
   },
@@ -179,7 +185,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 649,
     category: 'Subscriptions',
     description: 'Netflix Premium',
-    date: '2026-08-05',
+    date: `${currentMonthStr}-05`,
     paymentMethod: 'Credit Card',
     note: 'Monthly recurring',
   },
@@ -188,7 +194,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 1000,
     category: 'Health',
     description: 'Gym Membership',
-    date: '2026-08-01',
+    date: `${currentMonthStr}-01`,
     paymentMethod: 'UPI',
     note: 'Gold\'s Gym',
   },
@@ -197,7 +203,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 1200,
     category: 'Bills',
     description: 'Electricity & Internet',
-    date: '2026-08-10',
+    date: `${currentMonthStr}-10`,
     paymentMethod: 'Bank Transfer',
     note: 'Airtel Broadband + BESCOM',
   },
@@ -206,7 +212,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 2080,
     category: 'Food',
     description: 'Team Dinner',
-    date: '2026-08-14',
+    date: `${currentMonthStr}-14`,
     paymentMethod: 'Credit Card',
     note: 'Weekend dining',
   },
@@ -215,52 +221,51 @@ export const INITIAL_EXPENSES: Expense[] = [
     amount: 1301,
     category: 'Other',
     description: 'Personal Care & Pharmacy',
-    date: '2026-08-12',
+    date: `${currentMonthStr}-12`,
     paymentMethod: 'UPI',
     note: 'Apollo Pharmacy',
   },
 ];
 
-// Sample expenses for July 2026 for month-over-month comparison
 export const JULY_2026_EXPENSES: Expense[] = [
   {
-    id: 'exp-july-1',
+    id: 'exp-prev-1',
     amount: 4100,
     category: 'Food',
     description: 'Groceries & Dining',
-    date: '2026-07-15',
+    date: `${prevMonthStr}-15`,
     paymentMethod: 'UPI',
   },
   {
-    id: 'exp-july-2',
+    id: 'exp-prev-2',
     amount: 1950,
     category: 'Travel',
     description: 'Cab & Metro',
-    date: '2026-07-20',
+    date: `${prevMonthStr}-20`,
     paymentMethod: 'UPI',
   },
   {
-    id: 'exp-july-3',
+    id: 'exp-prev-3',
     amount: 1600,
     category: 'Shopping',
     description: 'Clothing',
-    date: '2026-07-10',
+    date: `${prevMonthStr}-10`,
     paymentMethod: 'Credit Card',
   },
   {
-    id: 'exp-july-4',
+    id: 'exp-prev-4',
     amount: 1400,
     category: 'Bills',
     description: 'Utility Bills',
-    date: '2026-07-05',
+    date: `${prevMonthStr}-05`,
     paymentMethod: 'UPI',
   },
   {
-    id: 'exp-july-5',
+    id: 'exp-prev-5',
     amount: 1200,
     category: 'Subscriptions',
     description: 'Streaming & Apps',
-    date: '2026-07-01',
+    date: `${prevMonthStr}-01`,
     paymentMethod: 'Credit Card',
   },
 ];

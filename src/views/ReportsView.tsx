@@ -17,7 +17,7 @@ import {
   Calendar,
   Layers,
 } from 'lucide-react';
-import { format, parseISO, getDaysInMonth } from 'date-fns';
+import { format, parseISO, getDaysInMonth, subMonths, addMonths } from 'date-fns';
 
 export const ReportsView: React.FC = () => {
   const {
@@ -32,8 +32,10 @@ export const ReportsView: React.FC = () => {
   const currentExpenses = expenses.filter((e) => e.date.startsWith(selectedMonth));
   const currentExpensesTotal = currentExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  // Previous month (July 2026) calculation
-  const prevMonthStr = selectedMonth === '2026-08' ? '2026-07' : '2026-08';
+  // Previous month calculation
+  const currentMonthDateObj = parseISO(`${selectedMonth}-01`);
+  const prevMonthDateObj = subMonths(currentMonthDateObj, 1);
+  const prevMonthStr = format(prevMonthDateObj, 'yyyy-MM');
   const prevExpenses = expenses.filter((e) => e.date.startsWith(prevMonthStr));
   const prevExpensesTotal = prevExpenses.reduce((sum, e) => sum + e.amount, 0);
 
@@ -60,8 +62,7 @@ export const ReportsView: React.FC = () => {
   });
 
   // Calculate exact days in selected month
-  const monthDateObj = parseISO(`${selectedMonth}-01`);
-  const daysInSelectedMonth = getDaysInMonth(monthDateObj);
+  const daysInSelectedMonth = getDaysInMonth(currentMonthDateObj);
 
   const dailyTrendData = Array.from({ length: daysInSelectedMonth }, (_, i) => i + 1).map((day) => ({
     day: `${day}`,
@@ -73,21 +74,25 @@ export const ReportsView: React.FC = () => {
     ? Math.round((expenseDiff / prevExpensesTotal) * 100)
     : 0;
 
-  // Available months list (Jan 2026 - Dec 2026)
-  const availableMonths = [
-    { value: '2026-01', label: 'January 2026' },
-    { value: '2026-02', label: 'February 2026' },
-    { value: '2026-03', label: 'March 2026' },
-    { value: '2026-04', label: 'April 2026' },
-    { value: '2026-05', label: 'May 2026' },
-    { value: '2026-06', label: 'June 2026' },
-    { value: '2026-07', label: 'July 2026' },
-    { value: '2026-08', label: 'August 2026' },
-    { value: '2026-09', label: 'September 2026' },
-    { value: '2026-10', label: 'October 2026' },
-    { value: '2026-11', label: 'November 2026' },
-    { value: '2026-12', label: 'December 2026' },
-  ];
+  // Available months list generated dynamically centered on current month
+  const availableMonths = React.useMemo(() => {
+    const options = [];
+    const now = new Date();
+    for (let i = -6; i <= 6; i++) {
+      const d = addMonths(now, i);
+      options.push({
+        value: format(d, 'yyyy-MM'),
+        label: format(d, 'MMMM yyyy'),
+      });
+    }
+    if (!options.some((o) => o.value === selectedMonth)) {
+      options.push({
+        value: selectedMonth,
+        label: selectedMonth,
+      });
+    }
+    return options;
+  }, [selectedMonth]);
 
   return (
     <div className="space-y-8 animate-fadeIn">

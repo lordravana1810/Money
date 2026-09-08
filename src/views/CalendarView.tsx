@@ -9,7 +9,8 @@ import {
   eachDayOfInterval,
   getDay,
   getDate,
-  isSameDay,
+  addMonths,
+  subMonths,
 } from 'date-fns';
 import { ChevronLeft, ChevronRight, CreditCard, Receipt } from 'lucide-react';
 
@@ -26,13 +27,13 @@ export const CalendarView: React.FC = () => {
   const startDayOffset = getDay(monthStart);
 
   const handlePrevMonth = () => {
-    if (selectedMonth === '2026-08') setSelectedMonth('2026-07');
-    else if (selectedMonth === '2026-09') setSelectedMonth('2026-08');
+    const d = subMonths(monthDate, 1);
+    setSelectedMonth(format(d, 'yyyy-MM'));
   };
 
   const handleNextMonth = () => {
-    if (selectedMonth === '2026-07') setSelectedMonth('2026-08');
-    else if (selectedMonth === '2026-08') setSelectedMonth('2026-09');
+    const d = addMonths(monthDate, 1);
+    setSelectedMonth(format(d, 'yyyy-MM'));
   };
 
   // Find expenses for selected inspected date
@@ -45,6 +46,8 @@ export const CalendarView: React.FC = () => {
   const modalPayments = selectedDateStr
     ? payments.filter((p) => p.dueDay === modalDayNum)
     : [];
+
+  const todayDateStr = format(new Date(), 'yyyy-MM-dd');
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -64,6 +67,7 @@ export const CalendarView: React.FC = () => {
           <button
             onClick={handlePrevMonth}
             className="p-1 text-charcoal-400 hover:text-charcoal-900 rounded-lg hover:bg-subtle"
+            title="Previous Month"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -73,6 +77,7 @@ export const CalendarView: React.FC = () => {
           <button
             onClick={handleNextMonth}
             className="p-1 text-charcoal-400 hover:text-charcoal-900 rounded-lg hover:bg-subtle"
+            title="Next Month"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -134,7 +139,7 @@ export const CalendarView: React.FC = () => {
 
             const dayExpenseTotal = dayExpenses.reduce((s, e) => s + e.amount, 0);
 
-            const isToday = dateStr === '2026-08-26';
+            const isToday = dateStr === todayDateStr;
 
             return (
               <button

@@ -70,7 +70,7 @@ const LOCAL_STORAGE_KEY_RECURRING = 'maneesh_finance_recurring_v1';
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
-  const [selectedMonth, setSelectedMonth] = useState<string>('2026-08'); // Default August 2026
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => format(new Date(), 'yyyy-MM'));
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -179,7 +179,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const unpaidPayments = payments.filter(p => !p.paidMonths?.includes(selectedMonth));
   const sortedUnpaid = [...unpaidPayments].sort((a, b) => a.dueDay - b.dueDay);
   
-  const currentDay = 26; 
+  const todayStr = format(new Date(), 'yyyy-MM');
+  const isCurrentMonthSelected = selectedMonth === todayStr;
+  const currentDay = isCurrentMonthSelected ? new Date().getDate() : 1;
   const nextPayment = sortedUnpaid.find(p => p.dueDay >= currentDay) || sortedUnpaid[0] || null;
 
   // Actions with API sync

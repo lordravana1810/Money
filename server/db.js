@@ -19,6 +19,12 @@ export const pool = new Pool({
 
 export const query = (text, params) => pool.query(text, params);
 
+const now = new Date();
+const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+const prevDateObj = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+const prevMonthStr = `${prevDateObj.getFullYear()}-${String(prevDateObj.getMonth() + 1).padStart(2, '0')}`;
+const currentDayStr = String(now.getDate()).padStart(2, '0');
+
 const INITIAL_SETTINGS = {
   userName: 'Maneesh',
   monthlyIncome: 50000,
@@ -45,23 +51,23 @@ const INITIAL_RECURRING_EXPENSES = [
 ];
 
 const INITIAL_EXPENSES = [
-  { id: 'exp-1', amount: 250, category: 'Food', description: 'Lunch', date: '2026-08-26', paymentMethod: 'UPI', note: 'Swiggy order' },
-  { id: 'exp-2', amount: 320, category: 'Travel', description: 'Uber', date: '2026-08-26', paymentMethod: 'UPI', note: 'Commute to office' },
-  { id: 'exp-3', amount: 899, category: 'Shopping', description: 'Amazon', date: '2026-08-26', paymentMethod: 'Credit Card', note: 'Wireless mouse' },
-  { id: 'exp-4', amount: 120, category: 'Food', description: 'Breakfast', date: '2026-08-25', paymentMethod: 'UPI', note: 'South Indian Dosa' },
-  { id: 'exp-5', amount: 1780, category: 'Travel', description: 'Fuel', date: '2026-08-23', paymentMethod: 'Debit Card', note: 'HP Petrol Pump' },
-  { id: 'exp-6', amount: 1800, category: 'Food', description: 'Monthly Groceries', date: '2026-08-20', paymentMethod: 'UPI', note: 'Blinkit staples' },
-  { id: 'exp-7', amount: 951, category: 'Shopping', description: 'Zara', date: '2026-08-18', paymentMethod: 'Credit Card', note: 'Cotton T-Shirt' },
-  { id: 'exp-8', amount: 649, category: 'Subscriptions', description: 'Netflix Premium', date: '2026-08-05', paymentMethod: 'Credit Card', note: 'Monthly recurring' },
-  { id: 'exp-9', amount: 1000, category: 'Health', description: 'Gym Membership', date: '2026-08-01', paymentMethod: 'UPI', note: 'Gold\'s Gym' },
-  { id: 'exp-10', amount: 1200, category: 'Bills', description: 'Electricity & Internet', date: '2026-08-10', paymentMethod: 'Bank Transfer', note: 'Airtel Broadband + BESCOM' },
-  { id: 'exp-11', amount: 2080, category: 'Food', description: 'Team Dinner', date: '2026-08-14', paymentMethod: 'Credit Card', note: 'Weekend dining' },
-  { id: 'exp-12', amount: 1301, category: 'Other', description: 'Personal Care & Pharmacy', date: '2026-08-12', paymentMethod: 'UPI', note: 'Apollo Pharmacy' },
-  { id: 'exp-july-1', amount: 4100, category: 'Food', description: 'Groceries & Dining', date: '2026-07-15', paymentMethod: 'UPI' },
-  { id: 'exp-july-2', amount: 1950, category: 'Travel', description: 'Cab & Metro', date: '2026-07-20', paymentMethod: 'UPI' },
-  { id: 'exp-july-3', amount: 1600, category: 'Shopping', description: 'Clothing', date: '2026-07-10', paymentMethod: 'Credit Card' },
-  { id: 'exp-july-4', amount: 1400, category: 'Bills', description: 'Utility Bills', date: '2026-07-05', paymentMethod: 'UPI' },
-  { id: 'exp-july-5', amount: 1200, category: 'Subscriptions', description: 'Streaming & Apps', date: '2026-07-01', paymentMethod: 'Credit Card' },
+  { id: 'exp-1', amount: 250, category: 'Food', description: 'Lunch', date: `${currentMonthStr}-${currentDayStr}`, paymentMethod: 'UPI', note: 'Swiggy order' },
+  { id: 'exp-2', amount: 320, category: 'Travel', description: 'Uber', date: `${currentMonthStr}-${currentDayStr}`, paymentMethod: 'UPI', note: 'Commute to office' },
+  { id: 'exp-3', amount: 899, category: 'Shopping', description: 'Amazon', date: `${currentMonthStr}-${currentDayStr}`, paymentMethod: 'Credit Card', note: 'Wireless mouse' },
+  { id: 'exp-4', amount: 120, category: 'Food', description: 'Breakfast', date: `${currentMonthStr}-25`, paymentMethod: 'UPI', note: 'South Indian Dosa' },
+  { id: 'exp-5', amount: 1780, category: 'Travel', description: 'Fuel', date: `${currentMonthStr}-23`, paymentMethod: 'Debit Card', note: 'HP Petrol Pump' },
+  { id: 'exp-6', amount: 1800, category: 'Food', description: 'Monthly Groceries', date: `${currentMonthStr}-20`, paymentMethod: 'UPI', note: 'Blinkit staples' },
+  { id: 'exp-7', amount: 951, category: 'Shopping', description: 'Zara', date: `${currentMonthStr}-18`, paymentMethod: 'Credit Card', note: 'Cotton T-Shirt' },
+  { id: 'exp-8', amount: 649, category: 'Subscriptions', description: 'Netflix Premium', date: `${currentMonthStr}-05`, paymentMethod: 'Credit Card', note: 'Monthly recurring' },
+  { id: 'exp-9', amount: 1000, category: 'Health', description: 'Gym Membership', date: `${currentMonthStr}-01`, paymentMethod: 'UPI', note: 'Gold\'s Gym' },
+  { id: 'exp-10', amount: 1200, category: 'Bills', description: 'Electricity & Internet', date: `${currentMonthStr}-10`, paymentMethod: 'Bank Transfer', note: 'Airtel Broadband + BESCOM' },
+  { id: 'exp-11', amount: 2080, category: 'Food', description: 'Team Dinner', date: `${currentMonthStr}-14`, paymentMethod: 'Credit Card', note: 'Weekend dining' },
+  { id: 'exp-12', amount: 1301, category: 'Other', description: 'Personal Care & Pharmacy', date: `${currentMonthStr}-12`, paymentMethod: 'UPI', note: 'Apollo Pharmacy' },
+  { id: 'exp-prev-1', amount: 4100, category: 'Food', description: 'Groceries & Dining', date: `${prevMonthStr}-15`, paymentMethod: 'UPI' },
+  { id: 'exp-prev-2', amount: 1950, category: 'Travel', description: 'Cab & Metro', date: `${prevMonthStr}-20`, paymentMethod: 'UPI' },
+  { id: 'exp-prev-3', amount: 1600, category: 'Shopping', description: 'Clothing', date: `${prevMonthStr}-10`, paymentMethod: 'Credit Card' },
+  { id: 'exp-prev-4', amount: 1400, category: 'Bills', description: 'Utility Bills', date: `${prevMonthStr}-05`, paymentMethod: 'UPI' },
+  { id: 'exp-prev-5', amount: 1200, category: 'Subscriptions', description: 'Streaming & Apps', date: `${prevMonthStr}-01`, paymentMethod: 'Credit Card' },
 ];
 
 export async function initDb() {
