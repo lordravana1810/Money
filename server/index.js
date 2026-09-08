@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { initDb, query } from './db.js';
+import { initDb, ensureDbInitialized, query } from './db.js';
 
 dotenv.config();
 
@@ -10,6 +10,17 @@ const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+// Middleware to ensure DB schema is ready before serving requests
+app.use(async (req, res, next) => {
+  try {
+    await ensureDbInitialized();
+    next();
+  } catch (err) {
+    console.error('DB Initialization error:', err);
+    res.status(500).json({ error: 'Database connection error' });
+  }
+});
 
 // Helper formatting functions
 const formatExpense = (row) => ({
@@ -355,13 +366,11 @@ app.post('/api/import', async (req, res) => {
   }
 });
 
-// Start Server after DB Initialization
-initDb()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`🚀 Expense Tracker Backend Server running on http://localhost:${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('Failed to initialize database:', err);
+// Start Server locally if run directly
+if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Expense Tracker Backend Server running on http://localhost:${PORT}`);
   });
+}
+
+export default app;

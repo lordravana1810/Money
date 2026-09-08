@@ -174,3 +174,14 @@ export async function initDb() {
     client.release();
   }
 }
+
+let initDbPromise = null;
+export function ensureDbInitialized() {
+  if (!initDbPromise) {
+    initDbPromise = initDb().catch((err) => {
+      initDbPromise = null;
+      throw err;
+    });
+  }
+  return initDbPromise;
+}
