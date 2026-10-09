@@ -5,6 +5,7 @@ import {
   Home,
   Receipt,
   CreditCard,
+  HandCoins,
   Calendar,
   BarChart3,
   Settings,
@@ -21,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Overview', icon: Home },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'payments', label: 'Payments', icon: CreditCard },
+  { id: 'debts', label: 'Debts', icon: HandCoins },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -44,7 +46,7 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Center Section: Linear Obsidian Horizontal Navigation Items */}
-        <nav className="hidden md:flex items-center justify-center flex-1 mx-6 gap-8 lg:gap-14">
+        <nav className="hidden md:flex items-center justify-center flex-1 mx-4 gap-6 lg:gap-10">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;

@@ -6,6 +6,7 @@ import { SearchModal } from './components/modals/SearchModal';
 import { OverviewView } from './views/OverviewView';
 import { ExpensesView } from './views/ExpensesView';
 import { PaymentsView } from './views/PaymentsView';
+import { DebtsView } from './views/DebtsView';
 import { CalendarView } from './views/CalendarView';
 import { ReportsView } from './views/ReportsView';
 import { SettingsView } from './views/SettingsView';
@@ -18,6 +19,7 @@ const MainContent: React.FC = () => {
       {activeTab === 'overview' && <OverviewView />}
       {activeTab === 'expenses' && <ExpensesView />}
       {activeTab === 'payments' && <PaymentsView />}
+      {activeTab === 'debts' && <DebtsView />}
       {activeTab === 'calendar' && <CalendarView />}
       {activeTab === 'reports' && <ReportsView />}
       {activeTab === 'settings' && <SettingsView />}

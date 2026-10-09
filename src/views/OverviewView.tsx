@@ -13,6 +13,10 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  HandCoins,
+  AlertTriangle,
+  ArrowUpRight,
+  ArrowDownLeft,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 
@@ -30,6 +34,10 @@ export const OverviewView: React.FC = () => {
     budgetStatus,
     expenses,
     payments,
+    debts,
+    pendingDebt,
+    totalDebtIOwe,
+    overdueDebtsCount,
     selectedMonth,
     setActiveTab,
     setIsAddExpenseOpen,
@@ -65,14 +73,18 @@ export const OverviewView: React.FC = () => {
 
   const topCategory = sortedCategories[0]?.cat || 'None';
 
-  // Dynamic greeting based on current time
-  const currentHour = new Date().getHours();
-  const greeting =
-    currentHour < 12
-      ? 'Good morning'
-      : currentHour < 17
-      ? 'Good afternoon'
-      : 'Good evening';
+  // Overdue and upcoming debts for spotlight
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const activeDebts = debts.filter((d) => {
+    const repaid = d.repayments ? d.repayments.reduce((sum, r) => sum + r.amount, 0) : 0;
+    return d.amount - repaid > 0;
+  });
+
+  const overdueDebtsList = activeDebts.filter((d) => d.dueDate < todayStr);
+  const upcomingDebtsList = activeDebts
+    .filter((d) => d.dueDate >= todayStr)
+    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+    .slice(0, 3);
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -284,6 +296,122 @@ export const OverviewView: React.FC = () => {
         </div>
       </div>
 
+      {/* Debts Overview & Obligations Card (Dashboard Integration) */}
+      <div className="bg-surface border border-border p-6 rounded-2xl shadow-subtle space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <HandCoins className="w-4 h-4 text-charcoal-900" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal-400">
+              Debts & Obligations Summary
+            </h3>
+          </div>
+
+          <button
+            onClick={() => setActiveTab('debts')}
+            className="text-xs font-medium text-charcoal-500 hover:text-charcoal-900 flex items-center gap-1 transition-colors"
+          >
+            <span>View All Debts</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
+
+        {/* Debts Metrics Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div
+            onClick={() => setActiveTab('debts')}
+            className="bg-subtle/50 p-4 rounded-xl border border-border-subtle hover:bg-subtle transition-all cursor-pointer flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700">
+                <ArrowUpRight className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs text-charcoal-500 block font-medium">People Owe Me</span>
+                <span className="text-lg font-bold text-charcoal-900">
+                  {settings.currency}
+                  {pendingDebt.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              To Collect
+            </span>
+          </div>
+
+          <div
+            onClick={() => setActiveTab('debts')}
+            className="bg-subtle/50 p-4 rounded-xl border border-border-subtle hover:bg-subtle transition-all cursor-pointer flex items-center justify-between"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-purple-50 text-purple-700">
+                <ArrowDownLeft className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs text-charcoal-500 block font-medium">Total Debt I Owe</span>
+                <span className="text-lg font-bold text-charcoal-900">
+                  {settings.currency}
+                  {totalDebtIOwe.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
+              To Pay
+            </span>
+          </div>
+        </div>
+
+        {/* Highlight Overdue or Upcoming Debt Repayment Dates */}
+        {overdueDebtsCount > 0 ? (
+          <div
+            onClick={() => setActiveTab('debts')}
+            className="bg-rose-50/70 border border-rose-200/80 p-4 rounded-xl flex items-center justify-between cursor-pointer hover:bg-rose-50 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+              <div>
+                <h4 className="text-xs font-bold text-rose-900">
+                  {overdueDebtsCount} Overdue Debt {overdueDebtsCount === 1 ? 'Obligation' : 'Obligations'}
+                </h4>
+                <p className="text-[11px] text-rose-700">
+                  {overdueDebtsList.map((d) => d.personName).join(', ')} — Repayment date past due!
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-rose-700" />
+          </div>
+        ) : upcomingDebtsList.length > 0 ? (
+          <div className="space-y-2 pt-2 border-t border-border-subtle">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-400">
+              Upcoming Debt Repayment Dates
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {upcomingDebtsList.map((d) => {
+                const repaid = d.repayments ? d.repayments.reduce((s, r) => s + r.amount, 0) : 0;
+                const bal = d.amount - repaid;
+                return (
+                  <div
+                    key={d.id}
+                    onClick={() => setActiveTab('debts')}
+                    className="p-3 bg-subtle/40 hover:bg-subtle border border-border-subtle rounded-xl flex items-center justify-between cursor-pointer transition-all text-xs"
+                  >
+                    <div>
+                      <div className="font-semibold text-charcoal-900">{d.personName}</div>
+                      <div className="text-[10px] text-charcoal-400">
+                        Due {format(parseISO(d.dueDate), 'dd MMM')}
+                      </div>
+                    </div>
+                    <div className="font-bold text-charcoal-900">
+                      {settings.currency}
+                      {bal.toLocaleString()}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
       {/* Grid Section: Top Categories & Recent Expenses */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Top Spending Categories Minimal Bar Chart */}
@@ -385,3 +513,4 @@ export const OverviewView: React.FC = () => {
     </div>
   );
 };
+

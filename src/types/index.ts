@@ -62,8 +62,37 @@ export type ActiveTab =
   | 'overview'
   | 'expenses'
   | 'payments'
+  | 'debts'
   | 'calendar'
   | 'reports'
   | 'settings';
+
+export type DebtType = 'given' | 'borrowed';
+export type DebtStatus = 'pending' | 'partially_paid' | 'fully_paid';
+
+export interface RepaymentRecord {
+  id: string;
+  debtId: string;
+  amount: number;
+  date: string;
+  paymentMethod: PaymentMethod;
+  notes?: string;
+  createdAt?: string;
+}
+
+export interface DebtRecord {
+  id: string;
+  personName: string;
+  type: DebtType;
+  amount: number;
+  date: string;
+  dueDate: string;
+  description: string;
+  phoneNumber?: string;
+  notes?: string;
+  status: DebtStatus;
+  repayments: RepaymentRecord[];
+  createdAt?: string;
+}
 
 export type DateFilter = 'all' | 'today' | 'week' | 'month';

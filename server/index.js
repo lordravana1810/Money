@@ -62,6 +62,31 @@ const formatSettings = (row) => ({
   currency: row.currency,
 });
 
+const formatRepayment = (row) => ({
+  id: row.id,
+  debtId: row.debt_id,
+  amount: parseFloat(row.amount),
+  date: row.date,
+  paymentMethod: row.payment_method,
+  notes: row.notes || undefined,
+  createdAt: row.created_at,
+});
+
+const formatDebt = (row, repayments = []) => ({
+  id: row.id,
+  personName: row.person_name,
+  type: row.type,
+  amount: parseFloat(row.amount),
+  date: row.date,
+  dueDate: row.due_date,
+  description: row.description,
+  phoneNumber: row.phone_number || undefined,
+  notes: row.notes || undefined,
+  status: row.status,
+  repayments: repayments.map(formatRepayment),
+  createdAt: row.created_at,
+});
+
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
   try {
@@ -75,18 +100,29 @@ app.get('/api/health', async (req, res) => {
 // GET all data combined (for fast initial load)
 app.get('/api/bootstrap', async (req, res) => {
   try {
-    const [expRes, payRes, recRes, setRes] = await Promise.all([
+    const [expRes, payRes, recRes, setRes, debtRes, repRes] = await Promise.all([
       query('SELECT * FROM expenses ORDER BY date DESC, created_at DESC'),
       query('SELECT * FROM payments ORDER BY due_day ASC'),
       query('SELECT * FROM recurring_expenses ORDER BY due_day ASC'),
       query('SELECT * FROM user_settings WHERE id = 1'),
+      query('SELECT * FROM debts ORDER BY created_at DESC'),
+      query('SELECT * FROM debt_repayments ORDER BY created_at ASC'),
     ]);
+
+    const repaymentsByDebt = {};
+    repRes.rows.forEach(r => {
+      if (!repaymentsByDebt[r.debt_id]) repaymentsByDebt[r.debt_id] = [];
+      repaymentsByDebt[r.debt_id].push(r);
+    });
+
+    const formattedDebts = debtRes.rows.map(d => formatDebt(d, repaymentsByDebt[d.id] || []));
 
     res.json({
       expenses: expRes.rows.map(formatExpense),
       payments: payRes.rows.map(formatPayment),
       recurringExpenses: recRes.rows.map(formatRecurring),
       settings: setRes.rows.length ? formatSettings(setRes.rows[0]) : null,
+      debts: formattedDebts,
     });
   } catch (err) {
     console.error('Bootstrap error:', err);
@@ -306,10 +342,142 @@ app.put('/api/settings', async (req, res) => {
   }
 });
 
+// DEBTS ENDPOINTS
+app.get('/api/debts', async (req, res) => {
+  try {
+    const { rows: debts } = await query('SELECT * FROM debts ORDER BY created_at DESC');
+    const { rows: reps } = await query('SELECT * FROM debt_repayments ORDER BY created_at ASC');
+    const repaymentsByDebt = {};
+    reps.forEach(r => {
+      if (!repaymentsByDebt[r.debt_id]) repaymentsByDebt[r.debt_id] = [];
+      repaymentsByDebt[r.debt_id].push(r);
+    });
+    res.json(debts.map(d => formatDebt(d, repaymentsByDebt[d.id] || [])));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/debts', async (req, res) => {
+  const { personName, type, amount, date, dueDate, description, phoneNumber, notes, status } = req.body;
+  const id = 'debt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+  try {
+    const { rows } = await query(
+      `INSERT INTO debts (id, person_name, type, amount, date, due_date, description, phone_number, notes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [id, personName, type, amount, date, dueDate, description, phoneNumber || null, notes || null, status || 'pending']
+    );
+    res.status(201).json(formatDebt(rows[0], []));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/debts/:id', async (req, res) => {
+  const { id } = req.params;
+  const { personName, type, amount, date, dueDate, description, phoneNumber, notes, status } = req.body;
+  try {
+    const { rows } = await query(
+      `UPDATE debts
+       SET person_name = COALESCE($1, person_name),
+           type = COALESCE($2, type),
+           amount = COALESCE($3, amount),
+           date = COALESCE($4, date),
+           due_date = COALESCE($5, due_date),
+           description = COALESCE($6, description),
+           phone_number = COALESCE($7, phone_number),
+           notes = COALESCE($8, notes),
+           status = COALESCE($9, status)
+       WHERE id = $10
+       RETURNING *`,
+      [personName, type, amount, date, dueDate, description, phoneNumber, notes, status, id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Debt record not found' });
+    const { rows: reps } = await query('SELECT * FROM debt_repayments WHERE debt_id = $1 ORDER BY created_at ASC', [id]);
+    res.json(formatDebt(rows[0], reps));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/debts/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    await query('DELETE FROM debts WHERE id = $1', [id]);
+    res.json({ success: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// REPAYMENTS ENDPOINTS
+app.post('/api/debts/:debtId/repayments', async (req, res) => {
+  const { debtId } = req.params;
+  const { amount, date, paymentMethod, notes } = req.body;
+  const id = 'rep-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+  try {
+    await query(
+      `INSERT INTO debt_repayments (id, debt_id, amount, date, payment_method, notes)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [id, debtId, amount, date, paymentMethod, notes || null]
+    );
+
+    // Fetch debt details & all repayments to update status
+    const debtRes = await query('SELECT * FROM debts WHERE id = $1', [debtId]);
+    if (!debtRes.rows.length) return res.status(404).json({ error: 'Debt not found' });
+
+    const repRes = await query('SELECT * FROM debt_repayments WHERE debt_id = $1', [debtId]);
+    const totalRepaid = repRes.rows.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+    const origAmount = parseFloat(debtRes.rows[0].amount);
+
+    let newStatus = 'pending';
+    if (totalRepaid >= origAmount) {
+      newStatus = 'fully_paid';
+    } else if (totalRepaid > 0) {
+      newStatus = 'partially_paid';
+    }
+
+    const updatedDebtRes = await query('UPDATE debts SET status = $1 WHERE id = $2 RETURNING *', [newStatus, debtId]);
+    res.status(201).json(formatDebt(updatedDebtRes.rows[0], repRes.rows));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/debts/repayments/:repaymentId', async (req, res) => {
+  const { repaymentId } = req.params;
+  try {
+    const repRes = await query('SELECT debt_id FROM debt_repayments WHERE id = $1', [repaymentId]);
+    if (!repRes.rows.length) return res.status(404).json({ error: 'Repayment not found' });
+    const debtId = repRes.rows[0].debt_id;
+
+    await query('DELETE FROM debt_repayments WHERE id = $1', [repaymentId]);
+
+    // Recalculate status
+    const debtRes = await query('SELECT * FROM debts WHERE id = $1', [debtId]);
+    const remainingReps = await query('SELECT * FROM debt_repayments WHERE debt_id = $1', [debtId]);
+    const totalRepaid = remainingReps.rows.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+    const origAmount = parseFloat(debtRes.rows[0].amount);
+
+    let newStatus = 'pending';
+    if (totalRepaid >= origAmount) {
+      newStatus = 'fully_paid';
+    } else if (totalRepaid > 0) {
+      newStatus = 'partially_paid';
+    }
+
+    const updatedDebtRes = await query('UPDATE debts SET status = $1 WHERE id = $2 RETURNING *', [newStatus, debtId]);
+    res.json(formatDebt(updatedDebtRes.rows[0], remainingReps.rows));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // RESET & IMPORT ENDPOINTS
 app.post('/api/reset', async (req, res) => {
   try {
-    await query('TRUNCATE TABLE expenses, payments, recurring_expenses, user_settings RESTART IDENTITY CASCADE');
+    await query('TRUNCATE TABLE expenses, payments, recurring_expenses, user_settings, debts, debt_repayments RESTART IDENTITY CASCADE');
     await initDb();
     res.json({ success: true, message: 'Database reset to default seed data' });
   } catch (err) {
@@ -318,9 +486,9 @@ app.post('/api/reset', async (req, res) => {
 });
 
 app.post('/api/import', async (req, res) => {
-  const { expenses, payments, recurringExpenses, settings } = req.body;
+  const { expenses, payments, recurringExpenses, settings, debts } = req.body;
   try {
-    await query('TRUNCATE TABLE expenses, payments, recurring_expenses, user_settings RESTART IDENTITY CASCADE');
+    await query('TRUNCATE TABLE expenses, payments, recurring_expenses, user_settings, debts, debt_repayments RESTART IDENTITY CASCADE');
     
     if (settings) {
       await query(
@@ -357,6 +525,25 @@ app.post('/api/import', async (req, res) => {
            VALUES ($1, $2, $3, $4, $5, $6)`,
           [r.id, r.name, r.amount, r.dueDay, r.frequency, r.category]
         );
+      }
+    }
+
+    if (debts && Array.isArray(debts)) {
+      for (const d of debts) {
+        await query(
+          `INSERT INTO debts (id, person_name, type, amount, date, due_date, description, phone_number, notes, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [d.id, d.personName, d.type, d.amount, d.date, d.dueDate, d.description, d.phoneNumber || null, d.notes || null, d.status]
+        );
+        if (d.repayments && Array.isArray(d.repayments)) {
+          for (const rep of d.repayments) {
+            await query(
+              `INSERT INTO debt_repayments (id, debt_id, amount, date, payment_method, notes)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [rep.id, d.id, rep.amount, rep.date, rep.paymentMethod, rep.notes || null]
+            );
+          }
+        }
       }
     }
 

@@ -1,4 +1,4 @@
-import { Expense, Payment, RecurringExpense, UserSettings } from '../types';
+import { Expense, Payment, RecurringExpense, UserSettings, DebtRecord, RepaymentRecord } from '../types';
 
 const API_BASE = '/api';
 
@@ -7,6 +7,7 @@ export interface BootstrapData {
   payments: Payment[];
   recurringExpenses: RecurringExpense[];
   settings: UserSettings | null;
+  debts?: DebtRecord[];
 }
 
 export const api = {
@@ -113,6 +114,54 @@ export const api = {
     if (!res.ok) throw new Error('Failed to delete recurring expense');
   },
 
+  // Debts
+  getDebts: async (): Promise<DebtRecord[]> => {
+    const res = await fetch(`${API_BASE}/debts`);
+    if (!res.ok) throw new Error('Failed to fetch debts');
+    return res.json();
+  },
+
+  addDebt: async (debt: Omit<DebtRecord, 'id' | 'repayments'>): Promise<DebtRecord> => {
+    const res = await fetch(`${API_BASE}/debts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(debt),
+    });
+    if (!res.ok) throw new Error('Failed to add debt');
+    return res.json();
+  },
+
+  updateDebt: async (id: string, debt: Partial<DebtRecord>): Promise<DebtRecord> => {
+    const res = await fetch(`${API_BASE}/debts/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(debt),
+    });
+    if (!res.ok) throw new Error('Failed to update debt');
+    return res.json();
+  },
+
+  deleteDebt: async (id: string): Promise<void> => {
+    const res = await fetch(`${API_BASE}/debts/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete debt');
+  },
+
+  addDebtRepayment: async (debtId: string, repayment: Omit<RepaymentRecord, 'id' | 'debtId'>): Promise<DebtRecord> => {
+    const res = await fetch(`${API_BASE}/debts/${debtId}/repayments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(repayment),
+    });
+    if (!res.ok) throw new Error('Failed to record debt repayment');
+    return res.json();
+  },
+
+  deleteDebtRepayment: async (repaymentId: string): Promise<DebtRecord> => {
+    const res = await fetch(`${API_BASE}/debts/repayments/${repaymentId}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete debt repayment');
+    return res.json();
+  },
+
   // User Settings
   getSettings: async (): Promise<UserSettings> => {
     const res = await fetch(`${API_BASE}/settings`);
@@ -141,6 +190,7 @@ export const api = {
     payments?: Payment[];
     recurringExpenses?: RecurringExpense[];
     settings?: UserSettings;
+    debts?: DebtRecord[];
   }): Promise<void> => {
     const res = await fetch(`${API_BASE}/import`, {
       method: 'POST',

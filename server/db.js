@@ -70,6 +70,79 @@ const INITIAL_EXPENSES = [
   { id: 'exp-prev-5', amount: 1200, category: 'Subscriptions', description: 'Streaming & Apps', date: `${prevMonthStr}-01`, paymentMethod: 'Credit Card' },
 ];
 
+const INITIAL_DEBTS = [
+  {
+    id: 'debt-1',
+    personName: 'Rahul Sharma',
+    type: 'given',
+    amount: 5000,
+    date: `${currentMonthStr}-01`,
+    dueDate: `${currentMonthStr}-28`,
+    description: 'Emergency medical expense loan',
+    phoneNumber: '+91 98765 43210',
+    notes: 'Promised to repay before month end via GPay.',
+    status: 'partially_paid',
+    repayments: [
+      {
+        id: 'rep-1',
+        debtId: 'debt-1',
+        amount: 2000,
+        date: `${currentMonthStr}-05`,
+        paymentMethod: 'UPI',
+        notes: 'First installment received',
+      },
+    ],
+  },
+  {
+    id: 'debt-2',
+    personName: 'Priya Verma',
+    type: 'given',
+    amount: 12000,
+    date: `${currentMonthStr}-02`,
+    dueDate: `${currentMonthStr}-20`,
+    description: 'Goa Trip Booking Advance',
+    phoneNumber: '+91 98123 45678',
+    notes: 'Lent for hotel booking',
+    status: 'pending',
+    repayments: [],
+  },
+  {
+    id: 'debt-3',
+    personName: 'Amit Patel',
+    type: 'borrowed',
+    amount: 8000,
+    date: `${prevMonthStr}-15`,
+    dueDate: `${currentMonthStr}-05`,
+    description: 'Laptop repair charge',
+    phoneNumber: '+91 97112 23344',
+    notes: 'Borrowed during tech conference',
+    status: 'pending',
+    repayments: [],
+  },
+  {
+    id: 'debt-4',
+    personName: 'Sneha Reddy',
+    type: 'given',
+    amount: 3500,
+    date: `${prevMonthStr}-10`,
+    dueDate: `${currentMonthStr}-10`,
+    description: 'Concert tickets purchase',
+    phoneNumber: '+91 99887 76655',
+    notes: 'Settled full amount on time',
+    status: 'fully_paid',
+    repayments: [
+      {
+        id: 'rep-2',
+        debtId: 'debt-4',
+        amount: 3500,
+        date: `${currentMonthStr}-08`,
+        paymentMethod: 'UPI',
+        notes: 'Full payment clear',
+      },
+    ],
+  },
+];
+
 export async function initDb() {
   const client = await pool.connect();
   try {
@@ -120,6 +193,30 @@ export async function initDb() {
         currency VARCHAR(10) NOT NULL DEFAULT '₹',
         updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS debts (
+        id VARCHAR(100) PRIMARY KEY,
+        person_name TEXT NOT NULL,
+        type VARCHAR(20) NOT NULL,
+        amount NUMERIC(12, 2) NOT NULL,
+        date VARCHAR(20) NOT NULL,
+        due_date VARCHAR(20) NOT NULL,
+        description TEXT NOT NULL,
+        phone_number VARCHAR(50),
+        notes TEXT,
+        status VARCHAR(30) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS debt_repayments (
+        id VARCHAR(100) PRIMARY KEY,
+        debt_id VARCHAR(100) NOT NULL REFERENCES debts(id) ON DELETE CASCADE,
+        amount NUMERIC(12, 2) NOT NULL,
+        date VARCHAR(20) NOT NULL,
+        payment_method VARCHAR(100) NOT NULL,
+        notes TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
     `);
 
     // Seed User Settings
@@ -169,6 +266,26 @@ export async function initDb() {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
           [e.id, e.amount, e.category, e.description, e.date, e.paymentMethod, e.note || null, e.recurring || false]
         );
+      }
+    }
+
+    // Seed Debts & Repayments
+    const debtsCheck = await client.query('SELECT COUNT(*) FROM debts');
+    if (parseInt(debtsCheck.rows[0].count, 10) === 0) {
+      console.log('Seeding initial Debts & Repayments...');
+      for (const d of INITIAL_DEBTS) {
+        await client.query(
+          `INSERT INTO debts (id, person_name, type, amount, date, due_date, description, phone_number, notes, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING`,
+          [d.id, d.personName, d.type, d.amount, d.date, d.dueDate, d.description, d.phoneNumber || null, d.notes || null, d.status]
+        );
+        for (const rep of d.repayments) {
+          await client.query(
+            `INSERT INTO debt_repayments (id, debt_id, amount, date, payment_method, notes)
+             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+            [rep.id, rep.debtId, rep.amount, rep.date, rep.paymentMethod, rep.notes || null]
+          );
+        }
       }
     }
 

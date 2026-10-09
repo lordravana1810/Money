@@ -1,4 +1,4 @@
-import { Expense, Payment, UserSettings, RecurringExpense } from '../types';
+import { Expense, Payment, UserSettings, RecurringExpense, DebtRecord } from '../types';
 import { format, subMonths } from 'date-fns';
 
 const now = new Date();
@@ -267,5 +267,78 @@ export const JULY_2026_EXPENSES: Expense[] = [
     description: 'Streaming & Apps',
     date: `${prevMonthStr}-01`,
     paymentMethod: 'Credit Card',
+  },
+];
+
+export const INITIAL_DEBTS: DebtRecord[] = [
+  {
+    id: 'debt-1',
+    personName: 'Rahul Sharma',
+    type: 'given',
+    amount: 5000,
+    date: `${currentMonthStr}-01`,
+    dueDate: `${currentMonthStr}-28`,
+    description: 'Emergency medical expense loan',
+    phoneNumber: '+91 98765 43210',
+    notes: 'Promised to repay before month end via GPay.',
+    status: 'partially_paid',
+    repayments: [
+      {
+        id: 'rep-1',
+        debtId: 'debt-1',
+        amount: 2000,
+        date: `${currentMonthStr}-05`,
+        paymentMethod: 'UPI',
+        notes: 'First installment received',
+      },
+    ],
+  },
+  {
+    id: 'debt-2',
+    personName: 'Priya Verma',
+    type: 'given',
+    amount: 12000,
+    date: `${currentMonthStr}-02`,
+    dueDate: `${currentMonthStr}-20`,
+    description: 'Goa Trip Booking Advance',
+    phoneNumber: '+91 98123 45678',
+    notes: 'Lent for hotel booking',
+    status: 'pending',
+    repayments: [],
+  },
+  {
+    id: 'debt-3',
+    personName: 'Amit Patel',
+    type: 'borrowed',
+    amount: 8000,
+    date: `${prevMonthStr}-15`,
+    dueDate: `${currentMonthStr}-05`,
+    description: 'Laptop repair charge',
+    phoneNumber: '+91 97112 23344',
+    notes: 'Borrowed during tech conference',
+    status: 'pending',
+    repayments: [],
+  },
+  {
+    id: 'debt-4',
+    personName: 'Sneha Reddy',
+    type: 'given',
+    amount: 3500,
+    date: `${prevMonthStr}-10`,
+    dueDate: `${currentMonthStr}-10`,
+    description: 'Concert tickets purchase',
+    phoneNumber: '+91 99887 76655',
+    notes: 'Settled full amount on time',
+    status: 'fully_paid',
+    repayments: [
+      {
+        id: 'rep-2',
+        debtId: 'debt-4',
+        amount: 3500,
+        date: `${currentMonthStr}-08`,
+        paymentMethod: 'UPI',
+        notes: 'Full payment clear',
+      },
+    ],
   },
 ];

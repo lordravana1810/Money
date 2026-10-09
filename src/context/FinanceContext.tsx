@@ -5,6 +5,8 @@ import {
   UserSettings,
   RecurringExpense,
   ActiveTab,
+  DebtRecord,
+  RepaymentRecord,
 } from '../types';
 import {
   INITIAL_EXPENSES,
@@ -12,6 +14,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_RECURRING_EXPENSES,
   JULY_2026_EXPENSES,
+  INITIAL_DEBTS,
 } from '../utils/seedData';
 import { format } from 'date-fns';
 import { api } from '../services/api';
@@ -20,6 +23,7 @@ interface FinanceContextType {
   expenses: Expense[];
   payments: Payment[];
   recurringExpenses: RecurringExpense[];
+  debts: DebtRecord[];
   settings: UserSettings;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
@@ -44,13 +48,19 @@ interface FinanceContextType {
   
   addRecurringExpense: (item: Omit<RecurringExpense, 'id'>) => Promise<void>;
   deleteRecurringExpense: (id: string) => Promise<void>;
+
+  addDebt: (debt: Omit<DebtRecord, 'id' | 'repayments'>) => Promise<void>;
+  editDebt: (id: string, debt: Partial<DebtRecord>) => Promise<void>;
+  deleteDebt: (id: string) => Promise<void>;
+  addDebtRepayment: (debtId: string, repayment: Omit<RepaymentRecord, 'id' | 'debtId'>) => Promise<void>;
+  deleteDebtRepayment: (repaymentId: string) => Promise<void>;
   
   updateSettings: (newSettings: Partial<UserSettings>) => Promise<void>;
   resetToDefault: () => Promise<void>;
   exportData: () => void;
   importData: (jsonString: string) => Promise<boolean>;
 
-  // Calculated metrics for active month
+  // Calculated metrics for active month & debts
   monthlyExpensesTotal: number;
   monthlyPaymentsTotal: number;
   paidPaymentsTotal: number;
@@ -59,6 +69,13 @@ interface FinanceContextType {
   nextPayment: Payment | null;
   budgetSpentPercentage: number;
   budgetStatus: 'safe' | 'near_limit' | 'over_budget';
+
+  // Debt metrics
+  totalDebtGiven: number;
+  totalAmountRepaid: number;
+  pendingDebt: number;
+  totalDebtIOwe: number;
+  overdueDebtsCount: number;
 }
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
@@ -67,6 +84,7 @@ const LOCAL_STORAGE_KEY_EXPENSES = 'maneesh_finance_expenses_v1';
 const LOCAL_STORAGE_KEY_PAYMENTS = 'maneesh_finance_payments_v1';
 const LOCAL_STORAGE_KEY_SETTINGS = 'maneesh_finance_settings_v1';
 const LOCAL_STORAGE_KEY_RECURRING = 'maneesh_finance_recurring_v1';
+const LOCAL_STORAGE_KEY_DEBTS = 'maneesh_finance_debts_v1';
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -109,6 +127,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return INITIAL_RECURRING_EXPENSES;
   });
 
+  const [debts, setDebts] = useState<DebtRecord[]>(() => {
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY_DEBTS);
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { console.error(e); }
+    }
+    return INITIAL_DEBTS;
+  });
+
   // Load from PostgreSQL API on mount
   useEffect(() => {
     let isMounted = true;
@@ -121,6 +147,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (data.payments) setPayments(data.payments);
           if (data.recurringExpenses) setRecurringExpenses(data.recurringExpenses);
           if (data.settings) setSettings(data.settings);
+          if (data.debts) setDebts(data.debts);
           setDbConnected(true);
         }
       } catch (err) {
@@ -151,6 +178,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_KEY_RECURRING, JSON.stringify(recurringExpenses));
   }, [recurringExpenses]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_STORAGE_KEY_DEBTS, JSON.stringify(debts));
+  }, [debts]);
 
   // Expenses filtered for current active month
   const monthlyExpenses = expenses.filter(e => e.date.startsWith(selectedMonth));
@@ -183,6 +214,44 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const isCurrentMonthSelected = selectedMonth === todayStr;
   const currentDay = isCurrentMonthSelected ? new Date().getDate() : 1;
   const nextPayment = sortedUnpaid.find(p => p.dueDay >= currentDay) || sortedUnpaid[0] || null;
+
+  // Debt Calculations
+  const givenDebts = debts.filter(d => d.type === 'given');
+  const borrowedDebts = debts.filter(d => d.type === 'borrowed');
+
+  const totalDebtGiven = givenDebts.reduce((sum, d) => sum + d.amount, 0);
+
+  const totalAmountRepaid = givenDebts.reduce((sum, d) => {
+    const reps = d.repayments || [];
+    return sum + reps.reduce((rSum, r) => rSum + r.amount, 0);
+  }, 0);
+
+  const pendingDebt = givenDebts.reduce((sum, d) => {
+    const reps = d.repayments || [];
+    const repaid = reps.reduce((rSum, r) => rSum + r.amount, 0);
+    return sum + Math.max(0, d.amount - repaid);
+  }, 0);
+
+  const totalDebtIOwe = borrowedDebts.reduce((sum, d) => {
+    const reps = d.repayments || [];
+    const repaid = reps.reduce((rSum, r) => rSum + r.amount, 0);
+    return sum + Math.max(0, d.amount - repaid);
+  }, 0);
+
+  const todayDateStr = format(new Date(), 'yyyy-MM-dd');
+  const overdueDebtsCount = debts.filter(d => {
+    const reps = d.repayments || [];
+    const repaid = reps.reduce((rSum, r) => rSum + r.amount, 0);
+    const balance = d.amount - repaid;
+    return balance > 0 && d.dueDate < todayDateStr;
+  }).length;
+
+  const calcDebtStatus = (amount: number, reps: RepaymentRecord[] = []): 'pending' | 'partially_paid' | 'fully_paid' => {
+    const totalRepaid = reps.reduce((sum, r) => sum + r.amount, 0);
+    if (totalRepaid >= amount) return 'fully_paid';
+    if (totalRepaid > 0) return 'partially_paid';
+    return 'pending';
+  };
 
   // Actions with API sync
   const addExpense = async (newExp: Omit<Expense, 'id'>) => {
@@ -298,6 +367,104 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  // Debt Actions
+  const addDebt = async (newDebt: Omit<DebtRecord, 'id' | 'repayments'>) => {
+    const tempId = 'debt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+    const created: DebtRecord = {
+      ...newDebt,
+      id: tempId,
+      repayments: [],
+      status: newDebt.status || 'pending',
+    };
+    setDebts(prev => [created, ...prev]);
+
+    try {
+      const serverDebt = await api.addDebt(newDebt);
+      setDebts(prev => prev.map(d => (d.id === tempId ? serverDebt : d)));
+    } catch (err) {
+      console.error('Failed to add debt to database:', err);
+    }
+  };
+
+  const editDebt = async (id: string, updated: Partial<DebtRecord>) => {
+    setDebts(prev =>
+      prev.map(d => {
+        if (d.id !== id) return d;
+        const merged = { ...d, ...updated };
+        const newStatus = calcDebtStatus(merged.amount, merged.repayments);
+        return { ...merged, status: newStatus };
+      })
+    );
+
+    try {
+      await api.updateDebt(id, updated);
+    } catch (err) {
+      console.error('Failed to edit debt in database:', err);
+    }
+  };
+
+  const deleteDebt = async (id: string) => {
+    setDebts(prev => prev.filter(d => d.id !== id));
+    try {
+      await api.deleteDebt(id);
+    } catch (err) {
+      console.error('Failed to delete debt from database:', err);
+    }
+  };
+
+  const addDebtRepayment = async (
+    debtId: string,
+    repayment: Omit<RepaymentRecord, 'id' | 'debtId'>
+  ) => {
+    const repId = 'rep-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+    const newRep: RepaymentRecord = {
+      ...repayment,
+      id: repId,
+      debtId,
+    };
+
+    setDebts(prev =>
+      prev.map(d => {
+        if (d.id !== debtId) return d;
+        const updatedRepayments = [...(d.repayments || []), newRep];
+        const newStatus = calcDebtStatus(d.amount, updatedRepayments);
+        return {
+          ...d,
+          repayments: updatedRepayments,
+          status: newStatus,
+        };
+      })
+    );
+
+    try {
+      const serverDebt = await api.addDebtRepayment(debtId, repayment);
+      setDebts(prev => prev.map(d => (d.id === debtId ? serverDebt : d)));
+    } catch (err) {
+      console.error('Failed to add repayment to database:', err);
+    }
+  };
+
+  const deleteDebtRepayment = async (repaymentId: string) => {
+    setDebts(prev =>
+      prev.map(d => {
+        const hasRep = (d.repayments || []).some(r => r.id === repaymentId);
+        if (!hasRep) return d;
+        const updatedReps = (d.repayments || []).filter(r => r.id !== repaymentId);
+        const newStatus = calcDebtStatus(d.amount, updatedReps);
+        return { ...d, repayments: updatedReps, status: newStatus };
+      })
+    );
+
+    try {
+      const serverDebt = await api.deleteDebtRepayment(repaymentId);
+      if (serverDebt) {
+        setDebts(prev => prev.map(d => (d.id === serverDebt.id ? serverDebt : d)));
+      }
+    } catch (err) {
+      console.error('Failed to delete repayment from database:', err);
+    }
+  };
+
   const updateSettings = async (newSettings: Partial<UserSettings>) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
     try {
@@ -312,10 +479,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setPayments(INITIAL_PAYMENTS);
     setSettings(INITIAL_SETTINGS);
     setRecurringExpenses(INITIAL_RECURRING_EXPENSES);
+    setDebts(INITIAL_DEBTS);
     localStorage.removeItem(LOCAL_STORAGE_KEY_EXPENSES);
     localStorage.removeItem(LOCAL_STORAGE_KEY_PAYMENTS);
     localStorage.removeItem(LOCAL_STORAGE_KEY_SETTINGS);
     localStorage.removeItem(LOCAL_STORAGE_KEY_RECURRING);
+    localStorage.removeItem(LOCAL_STORAGE_KEY_DEBTS);
     try {
       await api.resetData();
     } catch (err) {
@@ -329,6 +498,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       payments,
       settings,
       recurringExpenses,
+      debts,
       exportDate: new Date().toISOString(),
     };
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -350,6 +520,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setPayments(parsed.payments);
         setSettings(parsed.settings);
         if (parsed.recurringExpenses) setRecurringExpenses(parsed.recurringExpenses);
+        if (parsed.debts) setDebts(parsed.debts);
         
         try {
           await api.importData(parsed);
@@ -370,6 +541,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         expenses,
         payments,
         recurringExpenses,
+        debts,
         settings,
         activeTab,
         setActiveTab,
@@ -390,6 +562,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deletePayment,
         addRecurringExpense,
         deleteRecurringExpense,
+        addDebt,
+        editDebt,
+        deleteDebt,
+        addDebtRepayment,
+        deleteDebtRepayment,
         updateSettings,
         resetToDefault,
         exportData,
@@ -402,6 +579,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         nextPayment,
         budgetSpentPercentage,
         budgetStatus,
+        totalDebtGiven,
+        totalAmountRepaid,
+        pendingDebt,
+        totalDebtIOwe,
+        overdueDebtsCount,
       }}
     >
       {children}
